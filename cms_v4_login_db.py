@@ -1,0 +1,1505 @@
+import tkinter as tk
+from tkinter import messagebox, ttk
+from datetime import datetime, timedelta
+from PIL import Image, ImageTk
+import mysql.connector
+
+
+
+department_icons = {
+    "Monitoring Dashboard": "📊",
+    "HR Department": "👥",
+    "Management": "🏢",
+    "Finance and Accounting": "🛒",
+    "Purchasing": "🛍️",
+    "Inventory": "📦",
+    "General Affairs": "📋",
+    "Organization Chart": "🧑‍⚕️",
+    "Reporting Tools": "👨‍⚕️",
+    "Database Settings": "🛠️"
+
+}
+
+class CompanyManagementSystem:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Company Management System")
+        self.root.geometry("1820x820")
+        self.root.configure(bg="#f0f0f0")
+
+        self.subscription_end_date = datetime.now() + timedelta(days=365)
+        self.timer_label = None
+        self.username = ""
+        self.role = ""
+        self.db_connected = False  # Track DB connection status
+
+        # In __init__, define these:
+        self.db_host = "localhost"
+        self.db_port = "3306"
+        self.db_user = "root"
+        self.db_pass = "Mamad2024#@!"
+        self.db_name = "cms_2025"
+
+        self.role_id = ""
+
+        self.container = tk.Frame(self.root, bg="#f0f0f0", padx=10, pady=10)
+        self.container.pack(fill="both", expand=True)
+
+        self.setup_top_bar()  # Call setup_top_bar after username initialization
+        self.show_login_page()
+
+    def clear_frame(self):
+        for widget in self.container.winfo_children():
+            widget.destroy()
+
+    def show_login_page(self):
+        self.clear_frame()
+
+        login_frame = tk.Frame(self.container, bg="#f0f0f0")
+        login_frame.place(relx=0.5, rely=0.5, anchor="center")
+
+        tk.Label(login_frame, text="Company Management System (CMS) Login", font=("Arial", 20, "bold"), bg="#f0f0f0").grid(row=0, columnspan=2, pady=10)
+
+        tk.Label(login_frame, text="Username:", font=("Arial", 12), bg="#f0f0f0").grid(row=1, column=0, sticky="e",
+                                                                                       padx=5, pady=5)
+        self.username_entry = tk.Entry(login_frame, font=("Arial", 12))
+        self.username_entry.grid(row=1, column=1, padx=5, pady=5)
+
+        tk.Label(login_frame, text="Password:", font=("Arial", 12), bg="#f0f0f0").grid(row=2, column=0, sticky="e",
+                                                                                       padx=5, pady=5)
+        self.password_entry = tk.Entry(login_frame, show="*", font=("Arial", 12))
+        self.password_entry.grid(row=2, column=1, padx=5, pady=5)
+
+        login_btn = tk.Button(login_frame, text="Login", bg="#007acc", fg="white", font=("Arial", 12, "bold"),
+                              command=self.login)
+        login_btn.grid(row=3, columnspan=2, pady=10)
+
+        # Add the image to the login page only
+        self.setup_image_area(login_frame)
+
+    def login(self):
+        username = self.username_entry.get()
+        password = self.password_entry.get()
+
+        try:
+            conn = mysql.connector.connect(
+                host=self.db_host,
+                port=self.db_port,
+                user=self.db_user,
+                password=self.db_pass,
+                database=self.db_name
+            )
+
+            cursor = conn.cursor()
+            query = """
+                SELECT usr_nm, usr_role_nm, usr_role_id 
+                FROM usr_login 
+                WHERE usr_nm = %s AND usr_pass = %s
+            """
+            cursor.execute(query, (username, password))
+            result = cursor.fetchone()
+
+            if result:
+                # Example login logic
+                self.username = result[0]  # or whatever your user field is
+                self.role = result[1]  # role name e.g., "Developer"
+                self.role_id = str(result[2]).strip()  # ensure role_id is a clean string like "1001"
+
+                self.db_connected = True  # Mark DB as connected on success
+                self.show_main_menu()
+            else:
+                messagebox.showerror("Login Failed", "Invalid username or password.")
+
+            cursor.close()
+            conn.close()
+
+        except mysql.connector.Error as err:
+            messagebox.showerror("Database Error", f"An error occurred:\n{err}")
+
+    def logout(self):
+        confirm = messagebox.askyesno("Logout","Are you sure you want to logout?")
+        if confirm:
+            self.username = ""
+            self.role = ""
+            self.role_id = ""
+            self.db_connected = False
+            self.show_login_page()
+
+    def setup_top_bar(self):
+        top_frame = tk.Frame(self.root, bg="#f0f0f0")
+        top_frame.pack(fill=tk.X, pady=10, padx=10)
+
+        # Right-aligned frame for timer, settings, and logout
+        timer_frame = tk.Frame(top_frame, bg="#f0f0f0")
+        timer_frame.pack(side=tk.RIGHT)
+
+        self.timer_label = tk.Label(timer_frame, text="", fg="green", font=("Arial", 12, "bold"), bg="#f0f0f0")
+        self.timer_label.pack(side=tk.LEFT)
+
+        settings_icon = tk.Button(timer_frame, text="⚙️", command=self.open_timer_settings, bg="#e0e0e0")
+        settings_icon.pack(side=tk.LEFT, padx=5)
+
+        logout_btn = tk.Button(timer_frame, text="Logout", command=self.logout, bg="#ff6b6b", fg="white",
+                               font=("Arial", 10, "bold"))
+        logout_btn.pack(side=tk.LEFT, padx=5)
+
+        self.update_timer()
+
+    def update_timer(self):
+        now = datetime.now()
+        remaining = self.subscription_end_date - now
+        if remaining.total_seconds() > 0:
+            days_left = remaining.days
+            self.timer_label.config(text=f"Subscription: {days_left} days left")
+        else:
+            self.timer_label.config(text="Subscription expired")
+
+        self.root.after(1000 * 60 * 60 * 6, self.update_timer)  # update every 6 hours
+
+    def open_timer_settings(self):
+        def extend_subscription():
+            username = username_entry.get()
+            password = password_entry.get()
+            years = year_var.get()
+
+            if username == "mamad_ex" and password == "mamad_extend_pass":
+                self.subscription_end_date += timedelta(days=365 * int(years))
+                self.update_timer()
+                messagebox.showinfo("Success", f"Subscription extended by {years} year(s).")
+                settings_window.destroy()
+            else:
+                messagebox.showerror("Error", "Invalid username or password")
+
+        settings_window = tk.Toplevel(self.root)
+        settings_window.title("Extend Subscription")
+
+        tk.Label(settings_window, text="Username").grid(row=0, column=0, padx=5, pady=5)
+        username_entry = tk.Entry(settings_window)
+        username_entry.grid(row=0, column=1, padx=5, pady=5)
+
+        tk.Label(settings_window, text="Password").grid(row=1, column=0, padx=5, pady=5)
+        password_entry = tk.Entry(settings_window, show="*")
+        password_entry.grid(row=1, column=1, padx=5, pady=5)
+
+        tk.Label(settings_window, text="Add Years").grid(row=2, column=0, padx=5, pady=5)
+        year_var = ttk.Combobox(settings_window, values=[1, 2, 3], state="readonly")
+        year_var.current(0)
+        year_var.grid(row=2, column=1, padx=5, pady=5)
+
+        tk.Button(settings_window, text="Extend", command=extend_subscription).grid(row=3, column=0, columnspan=2, pady=10)
+
+    def setup_image_area(self, parent_frame):
+        # Create the image canvas only for the login page
+        image_frame = tk.Frame(parent_frame, width=500, height=400, bd=2, relief=tk.SUNKEN)
+        image_frame.grid(row=4, columnspan=2, pady=20)
+
+        self.image_canvas = tk.Canvas(image_frame, width=500, height=400)
+        self.image_canvas.pack()
+
+        try:
+            image = Image.open("img/login_cms.jpg")  # Replace with your image path
+            image = image.resize((500, 400))
+            self.photo = ImageTk.PhotoImage(image)
+            self.image_canvas.create_image(0, 0, anchor="nw", image=self.photo)
+        except:
+            self.image_canvas.create_text(250, 200, text="Image Area (500x400)", font=("Arial", 12))
+
+    def staff_tabs(self):
+        from tkinter import ttk
+
+        # Custom notebook style for consistent look
+        style = ttk.Style()
+        style.theme_use('default')
+
+        style.configure("TNotebook.Tab", padding=[20, 10], font=("Arial", 11, "bold"),
+                        background="#d0d0d0", foreground="#333", borderwidth=1)
+        style.map("TNotebook.Tab",
+                  background=[("selected", "#4db8ff")],
+                  foreground=[("selected", "#000")])
+
+        notebook = ttk.Notebook(self.container, style="TNotebook")
+        notebook.pack(expand=True, fill='both', padx=20, pady=10)
+
+        tabs = {
+            "Purchase Order Form": "📋 Create, view, and manage purchase orders and procurement requests.",
+            "HR Request Form": "🕒 Submit and manage HR-related requests such as leave, attendance, and personnel issues.",
+            "Manager Request Form": "🧾 Submit approvals or requests from managers related to operations or staffing.",
+            "Finance and Accounting Request Form": "📚 Manage requests related to budgets, payments, reimbursements, and financial approvals.",
+            "General Affair Request Form": "📈 Submit facility, maintenance, or general service-related requests.",
+        }
+
+        for tab_name, placeholder_text in tabs.items():
+            tab = tk.Frame(notebook, bg="#ffffff")
+            notebook.add(tab, text=tab_name)
+
+            label = tk.Label(tab, text=placeholder_text, font=("Arial", 14), bg="#ffffff",
+                             anchor="w", justify="left", wraplength=800)
+            label.pack(pady=20, padx=20)
+
+
+
+    def show_hr_tabs(self):
+        from tkinter import ttk
+
+        # Custom notebook style for consistent look
+        style = ttk.Style()
+        style.theme_use('default')
+
+        style.configure("TNotebook.Tab", padding=[20, 10], font=("Arial", 11, "bold"),
+                        background="#d0d0d0", foreground="#333", borderwidth=1)
+        style.map("TNotebook.Tab",
+                  background=[("selected", "#4db8ff")],
+                  foreground=[("selected", "#000")])
+
+        notebook = ttk.Notebook(self.container, style="TNotebook")
+        notebook.pack(expand=True, fill='both', padx=20, pady=10)
+
+        tabs = {
+            "Employee Directory": "📋 View and manage employee profiles, roles, and contact information.",
+            "Attendance & Leave Management": "🕒 Track attendance, shifts, time-offs, and leave balances.",
+            "Recruitment & Onboarding": "🧾 Post job openings, track applicants, and onboard new hires.",
+            "Training & Development": "📚 Plan and record employee upskilling, courses, and certifications.",
+            "Performance Appraisal": "📈 Conduct and track employee evaluations, feedback, and goals.",
+            "Payroll & Compensation": "💰 Manage salary structures, payment history, and bonuses.",
+            "Benefits Administration": "🎁 Handle insurance, health plans, allowances, and other perks.",
+            "Disciplinary Actions": "⚠️ Record and manage employee warnings, violations, and resolutions.",
+            "HR Policies & Documents": "📑 Store policies, employee handbooks, and contracts."
+        }
+
+        for tab_name, placeholder_text in tabs.items():
+            tab = tk.Frame(notebook, bg="#ffffff")
+            notebook.add(tab, text=tab_name)
+
+            label = tk.Label(tab, text=placeholder_text, font=("Arial", 14), bg="#ffffff",
+                             anchor="w", justify="left", wraplength=800)
+            label.pack(pady=20, padx=20)
+
+    def show_management_tabs(self):
+        from tkinter import ttk
+
+        # Custom notebook style
+        style = ttk.Style()
+        style.theme_use('default')
+
+        style.configure("TNotebook.Tab", padding=[20, 10], font=("Arial", 11, "bold"),
+                        background="#d0d0d0", foreground="#333", borderwidth=1)
+        style.map("TNotebook.Tab",
+                  background=[("selected", "#4db8ff")],
+                  foreground=[("selected", "#000")])
+
+        notebook = ttk.Notebook(self.container, style="TNotebook")
+        notebook.pack(expand=True, fill='both', padx=20, pady=10)
+
+        tabs = {
+            "Company Overview": "🏢 View and manage key organizational details, structure, and objectives.",
+            "Strategic Planning": "📈 Set goals, KPIs, and long-term strategies for business growth.",
+            "Department Oversight": "📋 Monitor performance and reporting across all departments.",
+            "Staffing & Roles": "👥 Define and assign responsibilities across management levels.",
+            "Meeting & Agenda Tracking": "🗓️ Schedule and record meetings, decisions, and follow-ups.",
+            "Policy Management": "📚 Organize internal policies, compliance protocols, and handbooks.",
+            "Internal Communication": "💬 Enable announcements, messages, and cross-department updates.",
+            "Business Intelligence": "📊 Use analytics to support data-driven executive decisions.",
+            "Compliance & Legal": "⚖️ Track company-wide compliance, regulations, and legal obligations.",
+            "Company Assets": "💼 Monitor facilities, equipment, and other company-owned assets."
+        }
+
+        for tab_name, placeholder_text in tabs.items():
+            tab = tk.Frame(notebook, bg="#ffffff")
+            notebook.add(tab, text=tab_name)
+
+            label = tk.Label(tab, text=placeholder_text, font=("Arial", 14), bg="#ffffff",
+                             anchor="w", justify="left", wraplength=800)
+            label.pack(pady=20, padx=20)
+
+    def show_finance_tabs(self):
+        from tkinter import ttk
+        from tkinter import messagebox
+        from tkcalendar import DateEntry
+        from datetime import datetime
+
+        style = ttk.Style()
+        style.theme_use('default')
+        style.configure("TNotebook.Tab", padding=[20, 10], font=("Arial", 11, "bold"),
+                        background="#d0d0d0", foreground="#333", borderwidth=1)
+        style.map("TNotebook.Tab",
+                  background=[("selected", "#4db8ff")],
+                  foreground=[("selected", "#000")])
+
+        notebook = ttk.Notebook(self.container, style="TNotebook")
+        notebook.pack(expand=True, fill='both', padx=20, pady=10)
+
+        tabs = {
+            "Budgeting & Forecasting": "📊 Plan financials and predict future trends in funding and expenses.",
+            "Cost Containment Strategy": "💼 Optimize spending to reduce operational costs.",
+            "Reimbursement Models": "🏛️ Analyze payment terms and vendor agreements to optimize reimbursements.",
+            "Accounts Payable": "📥 Manage and track outgoing payments to vendors and service providers.",
+            "Accounts Receivable": "📤 Track incoming payments and outstanding invoices from clients or customers.",
+            "Financial Reporting": "📑 Generate balance sheets, income statements, and other financial reports.",
+            "Audit & Compliance": "🧾 Ensure adherence to regulatory standards and support internal/external audits."
+        }
+
+        for tab_name, placeholder_text in tabs.items():
+            tab = tk.Frame(notebook, bg="#ffffff")
+            notebook.add(tab, text=tab_name)
+
+            label = tk.Label(tab, text=placeholder_text, font=("Arial", 16), bg="#ffffff",
+                             anchor="w", justify="left", wraplength=800)
+            label.pack(pady=20, padx=20)
+
+        # Revenue Cycle Management Tab
+        rcm_tab = tk.Frame(notebook, bg="#ffffff")
+        notebook.add(rcm_tab, text="Revenue Cycle Management")
+
+        inner_notebook = ttk.Notebook(rcm_tab)
+        inner_notebook.pack(expand=True, fill='both', padx=10, pady=10)
+
+        rcm_sections = {
+            "Key In Order Form": "",  # New form page
+            "Customer Order Tracking": "📦 Dashboard of sales orders with status, customer name, order ID, order amount, and expected payment date.",
+            "Invoicing and Billing": "🧾 Generate and manage invoices. Filter by customer, issue date, or status (Draft, Sent, Paid, Overdue).",
+            "Accounts Receivable": "📤 Monitor unpaid invoices and outstanding payments. Sort by customer, amount, or due date.",
+            "Payment Collection": "💰 Track incoming payments, reconcile transactions, and manage receipt generation.",
+            "Dispute & Adjustment": "⚖️ Handle payment disputes, log negotiation notes, and update resolution statuses.",
+            "Revenue Analytics": "📊 View charts and summaries of revenue trends, top-paying clients, and collection efficiency.",
+            "Quick Actions": "⚙️ Shortcuts: + Create Invoice, + Log Payment, View Overdue, Export Revenue Report."
+        }
+
+        for section_title, section_text in rcm_sections.items():
+            section_frame = tk.Frame(inner_notebook, bg="white")
+            inner_notebook.add(section_frame, text=section_title)
+
+            if section_title == "Key In Order Form":
+                # Form layout
+                tk.Label(section_frame, text="Customer Name").grid(row=0, column=0, sticky="e", padx=10, pady=5)
+                customer_entry = tk.Entry(section_frame)
+                customer_entry.grid(row=0, column=1, padx=10, pady=5)
+
+                tk.Label(section_frame, text="Item ID").grid(row=1, column=0, sticky="e", padx=10, pady=5)
+                item_id_entry = tk.Entry(section_frame)
+                item_id_entry.grid(row=1, column=1, padx=10, pady=5)
+
+                tk.Label(section_frame, text="Item Name").grid(row=2, column=0, sticky="e", padx=10, pady=5)
+                item_name_entry = tk.Entry(section_frame)
+                item_name_entry.grid(row=2, column=1, padx=10, pady=5)
+
+                tk.Label(section_frame, text="Amount").grid(row=3, column=0, sticky="e", padx=10, pady=5)
+                amount_entry = tk.Entry(section_frame)
+                amount_entry.grid(row=3, column=1, padx=10, pady=5)
+
+                def validate_numeric_input(P):
+                    return P.isdigit() or P == ""
+
+                vcmd = section_frame.register(validate_numeric_input)
+                amount_entry.config(validate="key", validatecommand=(vcmd, '%P'))
+
+                tk.Label(section_frame, text="Unit").grid(row=4, column=0, sticky="e", padx=10, pady=5)
+                unit_entry = tk.Entry(section_frame)
+                unit_entry.grid(row=4, column=1, padx=10, pady=5)
+
+                tk.Label(section_frame, text="Expected Payment Date").grid(row=5, column=0, sticky="e", padx=10, pady=5)
+                expected_payment = DateEntry(section_frame, width=16, background='darkblue', foreground='white',
+                                             date_pattern='yyyy-mm-dd')
+                expected_payment.grid(row=5, column=1, padx=10, pady=5)
+                expected_payment.set_date(datetime.today())
+
+                tk.Label(section_frame, text="Order Date").grid(row=6, column=0, sticky="e", padx=10, pady=5)
+                order_date_widget = DateEntry(section_frame, width=16, background='darkblue', foreground='white',
+                                              date_pattern='yyyy-mm-dd')
+                order_date_widget.grid(row=6, column=1, padx=10, pady=5)
+                order_date_widget.set_date(datetime.today())
+
+                confirmation_label = tk.Label(section_frame, text="", fg="green", bg="white")
+                confirmation_label.grid(row=8, column=0, columnspan=2)
+
+                def submit_order():
+                    if not customer_entry.get().strip():
+                        messagebox.showwarning("Missing Data", "Customer Name is required.")
+                        return
+
+                    try:
+                        conn = mysql.connector.connect(
+                            host=self.db_host,
+                            port=self.db_port,
+                            user=self.db_user,
+                            password=self.db_pass,
+                            database=self.db_name
+                        )
+                        cursor = conn.cursor()
+
+                        today_str = datetime.now().strftime('%Y%m%d')
+                        cursor.execute("SELECT MAX(order_id) FROM order_dtl WHERE order_id LIKE %s", (today_str + '%',))
+                        max_id = cursor.fetchone()[0]
+
+                        if max_id:
+                            max_id_str = str(max_id)
+                            next_suffix = int(max_id_str[-2:]) + 1
+                        else:
+                            next_suffix = 1
+                        new_order_id = f"{today_str}{next_suffix:02d}"
+
+                        cursor.execute("""
+                            INSERT INTO order_dtl (
+                                order_id, order_cus_nm, order_item_id, order_item_nm,
+                                order_amount, order_unit, order_ex_payment, order_date
+                            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        """, (
+                            new_order_id,
+                            customer_entry.get(),
+                            item_id_entry.get(),
+                            item_name_entry.get(),
+                            amount_entry.get(),
+                            unit_entry.get(),
+                            expected_payment.get(),
+                            order_date_widget.get_date().strftime('%Y-%m-%d')
+                        ))
+
+                        conn.commit()
+                        cursor.close()
+                        conn.close()
+
+                        confirmation_label.config(text=f"Order {new_order_id} submitted successfully!")
+                        clear_form()
+
+                    except mysql.connector.Error as err:
+                        messagebox.showerror("Database Error", f"Failed to submit order:\n{err}")
+
+                def clear_form():
+                    customer_entry.delete(0, tk.END)
+                    item_id_entry.delete(0, tk.END)
+                    item_name_entry.delete(0, tk.END)
+                    amount_entry.delete(0, tk.END)
+                    unit_entry.delete(0, tk.END)
+                    expected_payment.set_date(datetime.today())
+                    order_date_widget.set_date(datetime.today())
+
+                submit_btn = tk.Button(section_frame, text="Submit Order", command=submit_order, bg="#4CAF50",
+                                       fg="white", font=("Arial", 12, "bold"))
+                submit_btn.grid(row=7, column=0, columnspan=2, pady=10)
+
+            elif section_title == "Customer Order Tracking":
+                # Create Treeview with scrollbar
+                columns = ("order_id", "order_cus_nm", "order_item_id", "order_item_nm",
+                           "order_amount", "order_unit", "order_ex_payment", "order_date")
+
+                tree_frame = tk.Frame(section_frame, bg="white")
+                tree_frame.pack(fill="both", expand=True, padx=10, pady=10)
+
+                tree_scroll = tk.Scrollbar(tree_frame)
+                tree_scroll.pack(side="right", fill="y")
+
+                tree = ttk.Treeview(tree_frame, columns=columns, show="headings", yscrollcommand=tree_scroll.set)
+                tree.pack(fill="both", expand=True)
+
+                tree_scroll.config(command=tree.yview)
+
+                # Define column headings
+                for col in columns:
+                    tree.heading(col, text=col.replace("_", " ").title())
+                    tree.column(col, anchor="center", width=120)
+
+                def load_order_data():
+                    try:
+                        conn = mysql.connector.connect(
+                            host=self.db_host,
+                            port=self.db_port,
+                            user=self.db_user,
+                            password=self.db_pass,
+                            database=self.db_name
+                        )
+                        cursor = conn.cursor()
+                        cursor.execute("SELECT * FROM order_dtl ORDER BY order_date DESC")
+                        rows = cursor.fetchall()
+
+                        # Clear previous data
+                        for i in tree.get_children():
+                            tree.delete(i)
+
+                        # Insert new data
+                        for row in rows:
+                            tree.insert("", "end", values=row)
+
+                        cursor.close()
+                        conn.close()
+
+                    except mysql.connector.Error as err:
+                        messagebox.showerror("Database Error", f"Failed to fetch data:\n{err}")
+
+                refresh_btn = tk.Button(section_frame, text="Refresh Orders", command=load_order_data,
+                                        bg="#2196F3", fg="white", font=("Arial", 12, "bold"))
+                refresh_btn.pack(pady=10)
+
+                # Load data when the tab is opened
+                load_order_data()
+
+
+            else:
+                # For other sections, simply add the label
+                label = tk.Label(section_frame, text=section_text, font=("Arial", 14), wraplength=800,
+                                 justify="left", bg="white")
+                label.pack(padx=20, pady=20)
+
+    def show_purchasing_tabs(self):
+        from tkinter import ttk
+        import tkinter as tk
+        import mysql.connector
+        from tkinter import messagebox
+        import datetime
+        from tkcalendar import DateEntry
+
+        # Load items and departments from DB
+        try:
+            conn = mysql.connector.connect(
+                host=self.db_host,
+                port=int(self.db_port),
+                user=self.db_user,
+                password=self.db_pass,
+                database=self.db_name
+            )
+            cursor = conn.cursor()
+
+            # Load items
+            cursor.execute("SELECT itm_id, itm_nm FROM pur_itm_dtl")
+            items = cursor.fetchall()
+            item_id_list = [row[0] for row in items]
+            item_dict = {row[0]: row[1] for row in items}
+
+            # Load departments
+            cursor.execute("SELECT dept_name FROM dept_dtl")
+            departments = [row[0] for row in cursor.fetchall()]
+
+            # Load items and their units
+            cursor.execute("SELECT itm_id, itm_nm, unit FROM pur_itm_dtl")
+            items = cursor.fetchall()
+            item_id_list = [row[0] for row in items]
+            item_dict = {row[0]: (row[1], row[2]) for row in items}  # id: (name, unit)
+
+            cursor.close()
+            conn.close()
+
+        except Exception as e:
+            messagebox.showerror("Database Error", str(e))
+            item_id_list = []
+            item_dict = {}
+            departments = []
+
+        # Define inner function to handle insert
+        def insert_purchase_request(data_fields):
+            try:
+                conn = mysql.connector.connect(
+                    host=self.db_host,
+                    port=int(self.db_port),
+                    user=self.db_user,
+                    password=self.db_pass,
+                    database=self.db_name
+                )
+                cursor = conn.cursor()
+
+                today_str = datetime.datetime.now().strftime('%Y%m%d')
+
+                cursor.execute("SELECT COUNT(*) FROM pur_req WHERE pur_req_id LIKE %s", (today_str + "%",))
+                count_req = cursor.fetchone()[0] + 1
+                pur_req_id = f"{today_str}{count_req:04d}"
+
+                cursor.execute("SELECT COUNT(*) FROM pur_req WHERE pur_req_apv_id LIKE %s", (today_str + "REQ%",))
+                count_apv = cursor.fetchone()[0] + 1
+                pur_req_apv_id = f"{today_str}REQ{count_apv:04d}"
+
+                query = """
+                    INSERT INTO pur_req (
+                        pur_req_id, pur_req_apv_id,
+                        pur_req_usr_name, pur_req_usr_id, pur_req_usr_role,
+                        pur_req_apr_usr_id, pur_req_apr_usr_name,
+                        pur_req_date, pur_req_apr_date,
+                        pur_req_dept, pur_req_itm_id, pur_req_itm_name,
+                        pur_req_itm_unit, pur_req_itm_qty,  -- 👈 Added this
+                        date_log
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """
+
+                data = (
+                    pur_req_id,
+                    pur_req_apv_id,
+                    data_fields["usr_name"],
+                    data_fields["usr_id"],
+                    data_fields["user_role"],
+                    data_fields["apv_usr_id"],
+                    data_fields["apr_usr_name"],
+                    data_fields["req_date"],
+                    data_fields["apr_date"],
+                    data_fields["pur_req_dept"],
+                    data_fields["pur_req_itm_id"],
+                    data_fields["pur_req_itm_name"],
+                    data_fields["pur_req_itm_unit"],
+                    data_fields["pur_req_itm_qty"],  # 👈 Added this
+                    datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                )
+
+                cursor.execute(query, data)
+                conn.commit()
+                cursor.close()
+                conn.close()
+
+                messagebox.showinfo("Success", f"Request ID {pur_req_id} submitted successfully.")
+
+            except Exception as e:
+                messagebox.showerror("Database Error", str(e))
+
+        # Setup UI
+        style = ttk.Style()
+        style.theme_use('default')
+        style.configure("TNotebook.Tab", padding=[20, 10], font=("Arial", 11, "bold"),
+                        background="#d0d0d0", foreground="#333", borderwidth=1)
+        style.map("TNotebook.Tab",
+                  background=[("selected", "#4db8ff")],
+                  foreground=[("selected", "#000")])
+
+        notebook = ttk.Notebook(self.container, style="TNotebook")
+        notebook.pack(expand=True, fill='both', padx=20, pady=10)
+
+        tabs = {
+            "Purchase Requests": "📝 Create and manage internal purchase requisitions.",
+            "Supplier Management": "🏬 Maintain supplier profiles, contacts, and ratings.",
+            "Quotation Comparison": "📊 Compare quotations from various vendors for cost-efficiency.",
+            "Purchase Orders": "🛒 Generate and track official purchase orders.",
+            "Delivery Tracking": "🚚 Monitor supplier deliveries and expected arrival dates.",
+            "Invoice Reconciliation": "💳 Match invoices with orders and deliveries for payment processing.",
+            "Purchasing Reports": "📄 Analyze purchasing trends, costs, and supplier performance."
+        }
+
+        for tab_name, placeholder_text in tabs.items():
+            tab = tk.Frame(notebook, bg="#ffffff")
+            notebook.add(tab, text=tab_name)
+
+            label = tk.Label(tab, text=placeholder_text, font=("Arial", 16), bg="#ffffff",
+                             anchor="w", justify="left", wraplength=800)
+            label.pack(pady=20, padx=20)
+
+            if tab_name == "Purchase Requests":
+                entries = {}
+                fields = [
+                    ("User Name", "usr_name"),
+                    ("User ID", "usr_id"),
+                    ("User Role", "user_role"),
+                    ("Approval User ID", "apv_usr_id"),
+                    ("Approval User Name", "apr_usr_name"),
+                    ("Request Date", "req_date"),
+                    ("Approval Date", "apr_date"),
+                    ("Request Item Department", "pur_req_dept"),
+                    ("Request Item ID", "pur_req_itm_id"),
+                    ("Request Item Name", "pur_req_itm_name"),
+                    ("Unit", "pur_req_itm_unit"),  # 👈 New Unit Field
+                    ("Quantity", "pur_req_itm_qty")
+                ]
+
+                form_frame = tk.Frame(tab, bg="#ffffff")
+                form_frame.pack(pady=10)
+
+                for i, (label_text, field) in enumerate(fields):
+                    lbl = tk.Label(form_frame, text=label_text, font=("Arial", 12), bg="#ffffff")
+                    lbl.grid(row=i, column=0, padx=10, pady=5, sticky="w")
+                    if field in ["req_date", "apr_date"]:
+                        entry = DateEntry(form_frame, width=12, font=("Arial", 12), date_pattern='yyyy-mm-dd')
+                    elif field == "pur_req_dept":
+                        entry = ttk.Combobox(form_frame, values=departments, state="readonly", width=37)
+                    elif field == "pur_req_itm_id":
+                        entry = ttk.Combobox(form_frame, values=item_id_list, width=37)
+
+                        def on_item_id_select(event, entry_ref=entry):
+                            selected_id = entry_ref.get()
+                            item_name_field = entries["pur_req_itm_name"]
+                            item_unit_field = entries["pur_req_itm_unit"]
+
+                            # Update item name
+                            item_name_field.configure(state="normal")
+                            item_name_field.delete(0, tk.END)
+                            item_name_field.insert(0, item_dict.get(selected_id, ("", ""))[0])
+                            item_name_field.configure(state="readonly")
+
+                            # Update unit
+                            item_unit_field.configure(state="normal")
+                            item_unit_field.delete(0, tk.END)
+                            item_unit_field.insert(0, item_dict.get(selected_id, ("", ""))[1])
+                            item_unit_field.configure(state="readonly")
+
+                        entry.bind("<<ComboboxSelected>>", on_item_id_select)
+
+                    elif field == "pur_req_itm_name":
+                        entry = tk.Entry(form_frame, width=40, state="readonly")
+                    else:
+                        entry = tk.Entry(form_frame, width=40)
+
+                    entry.grid(row=i, column=1, padx=10, pady=5, sticky="w")
+                    entries[field] = entry
+
+                def submit_form():
+                    data_fields = {
+                        "usr_name": entries["usr_name"].get(),
+                        "usr_id": entries["usr_id"].get(),
+                        "user_role": entries["user_role"].get(),
+                        "apv_usr_id": entries["apv_usr_id"].get(),
+                        "apr_usr_name": entries["apr_usr_name"].get(),
+                        "req_date": entries["req_date"].get(),
+                        "apr_date": entries["apr_date"].get(),
+                        "pur_req_dept": entries["pur_req_dept"].get(),
+                        "pur_req_itm_id": entries["pur_req_itm_id"].get(),
+                        "pur_req_itm_name": entries["pur_req_itm_name"].get(),
+                        "pur_req_itm_qty": entries["pur_req_itm_qty"].get(),  # 👈 Quantity
+                        "pur_req_itm_unit": entries["pur_req_itm_unit"].get()
+
+                    }
+
+                    insert_purchase_request(data_fields)
+
+                submit_btn = tk.Button(tab, text="Submit Purchase Request", font=("Arial", 12, "bold"),
+                                       bg="#4db8ff", fg="white", command=submit_form)
+                submit_btn.pack(pady=20)
+
+            elif tab_name == "Purchase Orders":
+
+                def load_purchase_orders():
+                    # Clear existing rows
+                    for row in tree.get_children():
+                        tree.delete(row)
+                    try:
+                        conn = mysql.connector.connect(
+                            host=self.db_host,
+                            port=int(self.db_port),
+                            user=self.db_user,
+                            password=self.db_pass,
+                            database=self.db_name
+                        )
+                        cursor = conn.cursor()
+                        cursor.execute(f"SELECT {', '.join(columns)} FROM pur_req ORDER BY pur_req_date DESC")
+                        rows = cursor.fetchall()
+                        for row in rows:
+                            tree.insert("", "end", values=row)
+                        cursor.close()
+                        conn.close()
+                    except Exception as e:
+                        messagebox.showerror("Database Error", f"Error loading purchase orders: {str(e)}")
+
+                # Frame to hold Treeview
+                tree_frame = tk.Frame(tab, bg="#ffffff")
+                tree_frame.pack(pady=10, fill="both", expand=True)
+
+                # Scrollbars
+                tree_scroll_y = tk.Scrollbar(tree_frame, orient="vertical")
+                tree_scroll_y.pack(side="right", fill="y")
+
+                tree_scroll_x = tk.Scrollbar(tree_frame, orient="horizontal")
+                tree_scroll_x.pack(side="bottom", fill="x")
+
+                refresh_btn = tk.Button(tab, text="🔄 Refresh Data", font=("Arial", 11),
+                                        bg="#f0ad4e", fg="white", command=load_purchase_orders)
+                refresh_btn.pack(pady=10)
+
+                # Treeview
+                columns = (
+                    "pur_req_id", "pur_req_apv_id", "pur_req_usr_name", "pur_req_usr_id",
+                    "pur_req_dept", "pur_req_itm_id", "pur_req_itm_name",
+                    "pur_req_itm_unit", "pur_req_itm_qty", "pur_req_date", "pur_req_apr_date"
+                )
+                tree = ttk.Treeview(tree_frame, columns=columns, show="headings",
+                                    yscrollcommand=tree_scroll_y.set, xscrollcommand=tree_scroll_x.set)
+
+                for col in columns:
+                    tree.heading(col, text=col.replace("_", " ").title())
+                    tree.column(col, anchor="center", width=120)
+
+                tree.pack(fill="both", expand=True)
+
+                tree_scroll_y.config(command=tree.yview)
+                tree_scroll_x.config(command=tree.xview)
+
+                # Load data from pur_req
+
+                # Initial load
+                load_purchase_orders()
+
+
+    def show_inventory_tabs(self):
+        from tkinter import ttk
+
+        # Use the same custom style (shared with HR, Management, Finance)
+        style = ttk.Style()
+        style.theme_use('default')
+        style.configure("TNotebook.Tab", padding=[20, 10], font=("Arial", 11, "bold"),
+                        background="#d0d0d0", foreground="#333", borderwidth=1)
+        style.map("TNotebook.Tab",
+                  background=[("selected", "#4db8ff")],
+                  foreground=[("selected", "#000")])
+
+        notebook = ttk.Notebook(self.container, style="TNotebook")
+        notebook.pack(expand=True, fill='both', padx=20, pady=10)
+
+        tabs = {
+            "Inventory Overview": "📦 Monitor total inventory, current availability, and valuation.",
+            "Medication & Supply Management": "💊 Organize pharmaceutical items and medical supplies by category.",
+            "Stock Movement Tracking": "🚚 Track inbound, outbound, and internal movement of inventory.",
+            "Expiry Monitoring": "⏰ Identify items nearing expiration for timely usage or disposal.",
+            "Inventory Analytics & Reports": "📈 Generate consumption reports, usage trends, and performance analytics.",
+            "Reorder Alerts": "🔔 Set minimum stock thresholds and get alerts for restocking.",
+            "Procurement Integration": "🛒 Connect inventory directly with purchasing and vendor modules.",
+            "Storage Location Mapping": "🗺️ Visualize and manage stock by rooms, shelves, or bins."
+        }
+
+        for tab_name, placeholder_text in tabs.items():
+            tab = tk.Frame(notebook, bg="#ffffff")
+            notebook.add(tab, text=tab_name)
+
+            label = tk.Label(tab, text=placeholder_text, font=("Arial", 16), bg="#ffffff",
+                             anchor="w", justify="left", wraplength=800)
+            label.pack(pady=20, padx=20)
+
+    def show_general_affairs_tabs(self):
+        from tkinter import ttk
+
+        # Tab style (reuse from previous sections)
+        style = ttk.Style()
+        style.theme_use('default')
+        style.configure("TNotebook.Tab", padding=[20, 10], font=("Arial", 11, "bold"),
+                        background="#d0d0d0", foreground="#333", borderwidth=1)
+        style.map("TNotebook.Tab",
+                  background=[("selected", "#4db8ff")],
+                  foreground=[("selected", "#000")])
+
+        notebook = ttk.Notebook(self.container, style="TNotebook")
+        notebook.pack(expand=True, fill='both', padx=20, pady=10)
+
+        tabs = {
+            "Facility Maintenance": "🏢 Monitor and maintain buildings, utilities, and workspaces.",
+            "Security & Safety Management": "🛡️ Oversee on-site security, emergency protocols, and safety compliance.",
+            "Third-party Vendor Oversight": "🤝 Coordinate with outsourced cleaning, catering, and maintenance services.",
+            "Transportation & Fleet Control": "🚐 Manage hospital/staff vehicles, scheduling, and maintenance.",
+            "Asset & Equipment Tracking": "🔧 Track office equipment and non-medical assets used across departments.",
+            "Waste Management & Cleaning": "🗑️ Handle waste segregation, disposal routines, and cleanliness policies.",
+            "Workspace Allocation": "🪑 Organize office layouts, seating plans, and relocation logistics.",
+            "Compliance & Licensing": "📋 Ensure adherence to legal and facility-related regulations and renewals."
+        }
+
+        for tab_name, placeholder_text in tabs.items():
+            tab = tk.Frame(notebook, bg="#ffffff")
+            notebook.add(tab, text=tab_name)
+
+            label = tk.Label(tab, text=placeholder_text, font=("Arial", 16), bg="#ffffff",
+                             anchor="w", justify="left", wraplength=800)
+            label.pack(pady=20, padx=20)
+
+    def show_organization_chart_tabs(self):
+        from tkinter import ttk
+        import tkinter as tk
+
+        # Apply tab styling
+        style = ttk.Style()
+        style.theme_use('default')
+        style.configure("TNotebook.Tab", padding=[20, 10], font=("Arial", 11, "bold"),
+                        background="#d0d0d0", foreground="#333", borderwidth=1)
+        style.map("TNotebook.Tab",
+                  background=[("selected", "#4db8ff")],
+                  foreground=[("selected", "#000")])
+
+        notebook = ttk.Notebook(self.container, style="TNotebook")
+        notebook.pack(expand=True, fill='both', padx=20, pady=10)
+
+        tabs = {
+            "Department Structure": "🏢 Visualize the hospital/company hierarchy with all departments and reporting lines.",
+            "Leadership Team": "👔 Overview of executive leaders, directors, and their responsibilities.",
+            "Staff Roles & Functions": "🧑‍⚕️ Detailed description of roles across departments (doctors, admin, IT, etc.).",
+            "Communication Flow": "🔁 Understand how information and decisions flow between levels and units.",
+            "Organizational Policies": "📘 Guidelines defining authority, decision-making, and operational boundaries."
+        }
+
+        for tab_name, placeholder_text in tabs.items():
+            tab = tk.Frame(notebook, bg="#ffffff")
+            notebook.add(tab, text=tab_name)
+
+            label = tk.Label(tab, text=placeholder_text, font=("Arial", 16), bg="#ffffff",
+                             anchor="w", justify="left", wraplength=800)
+            label.pack(pady=20, padx=20)
+
+            if tab_name == "Department Structure":
+                # Create Canvas for Department Structure
+                canvas = tk.Canvas(tab, bg="#ffffff", height=400, width=800)
+                canvas.pack(fill="both", expand=True)
+
+                # Draw example department structure (organization chart)
+                canvas.create_rectangle(300, 20, 500, 60, outline="black", width=2)  # CEO Box
+                canvas.create_text(400, 40, text="CEO", font=("Arial", 14, "bold"))
+
+                canvas.create_line(400, 60, 400, 100, arrow=tk.LAST)  # Line from CEO to COO
+
+                canvas.create_rectangle(200, 100, 400, 140, outline="black", width=2)  # COO Box
+                canvas.create_text(300, 120, text="COO", font=("Arial", 12))
+
+                canvas.create_line(300, 140, 300, 180, arrow=tk.LAST)  # Line from COO to IT
+
+                canvas.create_rectangle(100, 180, 300, 220, outline="black", width=2)  # IT Box
+                canvas.create_text(200, 200, text="IT", font=("Arial", 12))
+
+                canvas.create_line(500, 60, 500, 100, arrow=tk.LAST)  # Line from CEO to CFO
+
+                canvas.create_rectangle(400, 100, 600, 140, outline="black", width=2)  # CFO Box
+                canvas.create_text(500, 120, text="CFO", font=("Arial", 12))
+
+            elif tab_name == "Leadership Team":
+                # Add Canvas for Leadership Team
+                canvas = tk.Canvas(tab, bg="#ffffff", height=400, width=800)
+                canvas.pack(fill="both", expand=True)
+
+                # Draw leadership team members
+                canvas.create_rectangle(300, 20, 500, 60, outline="black", width=2)  # CEO Box
+                canvas.create_text(400, 40, text="John Doe\n(CEO)", font=("Arial", 12))
+
+                canvas.create_rectangle(100, 100, 300, 140, outline="black", width=2)  # COO Box
+                canvas.create_text(200, 120, text="Jane Smith\n(COO)", font=("Arial", 12))
+
+                canvas.create_rectangle(500, 100, 700, 140, outline="black", width=2)  # CFO Box
+                canvas.create_text(600, 120, text="Sam Johnson\n(CFO)", font=("Arial", 12))
+
+                canvas.create_line(400, 60, 400, 100, arrow=tk.LAST)  # Line from CEO to COO
+                canvas.create_line(400, 60, 600, 100, arrow=tk.LAST)  # Line from CEO to CFO
+
+            elif tab_name == "Staff Roles & Functions":
+                # Create Canvas for Staff Roles & Functions
+                canvas = tk.Canvas(tab, bg="#ffffff", height=400, width=800)
+                canvas.pack(fill="both", expand=True)
+
+                # Draw staff roles and their functions in boxes
+                canvas.create_rectangle(100, 20, 300, 60, outline="black", width=2)  # Doctors Box
+                canvas.create_text(200, 40, text="Doctors\nSpecialize in treatment & diagnosis", font=("Arial", 12))
+
+                canvas.create_rectangle(350, 20, 550, 60, outline="black", width=2)  # Nurses Box
+                canvas.create_text(450, 40, text="Nurses\nAssist with patient care & recovery", font=("Arial", 12))
+
+                canvas.create_rectangle(100, 100, 300, 140, outline="black", width=2)  # HR Box
+                canvas.create_text(200, 120, text="HR\nManages recruitment and employee relations", font=("Arial", 12))
+
+                canvas.create_rectangle(350, 100, 550, 140, outline="black", width=2)  # IT Box
+                canvas.create_text(450, 120, text="IT\nMaintains technology and infrastructure", font=("Arial", 12))
+
+                canvas.create_line(200, 60, 200, 100, arrow=tk.LAST)  # Line between Doctors and HR
+                canvas.create_line(450, 60, 450, 100, arrow=tk.LAST)  # Line between Nurses and IT
+
+            elif tab_name == "Communication Flow":
+                # Create Canvas for Communication Flow
+                canvas = tk.Canvas(tab, bg="#ffffff", height=400, width=800)
+                canvas.pack(fill="both", expand=True)
+
+                # Draw communication flow diagram
+                canvas.create_rectangle(100, 20, 300, 60, outline="black", width=2)  # CEO Box
+                canvas.create_text(200, 40, text="CEO", font=("Arial", 12))
+
+                canvas.create_rectangle(100, 100, 300, 140, outline="black", width=2)  # Department Heads Box
+                canvas.create_text(200, 120, text="Department Heads", font=("Arial", 12))
+
+                canvas.create_rectangle(100, 180, 300, 220, outline="black", width=2)  # Staff Box
+                canvas.create_text(200, 200, text="Staff", font=("Arial", 12))
+
+                canvas.create_line(200, 60, 200, 100, arrow=tk.LAST)  # Line from CEO to Department Heads
+                canvas.create_line(200, 140, 200, 180, arrow=tk.LAST)  # Line from Department Heads to Staff
+
+                canvas.create_rectangle(500, 20, 700, 60, outline="black", width=2)  # Feedback Box
+                canvas.create_text(600, 40, text="Feedback", font=("Arial", 12))
+
+                canvas.create_line(600, 60, 600, 100, arrow=tk.LAST)  # Line from Feedback to Department Heads
+
+    def show_reporting_tools_tabs(self):
+        from tkinter import ttk
+
+        style = ttk.Style()
+        style.theme_use('default')
+        style.configure("TNotebook.Tab", padding=[20, 10], font=("Arial", 11, "bold"),
+                        background="#d0d0d0", foreground="#333", borderwidth=1)
+        style.map("TNotebook.Tab",
+                  background=[("selected", "#4db8ff")],
+                  foreground=[("selected", "#000")])
+
+        notebook = ttk.Notebook(self.container, style="TNotebook")
+        notebook.pack(expand=True, fill='both', padx=20, pady=10)
+
+        tabs = {
+            "Operational Reports": "📊 Generate daily/weekly/monthly operational summaries (appointments, discharges, etc.).",
+            "Financial Reports": "💰 View financial summaries, billing overviews, and revenue trends.",
+            "Patient Statistics": "👥 Track patient volume, demographics, and visit frequency.",
+            "Staff Performance Reports": "📈 Evaluate performance metrics of staff/doctors (attendance, patient load, etc.).",
+            "Inventory Reports": "📦 Analyze stock levels, consumption rates, and expiry logs.",
+            "Custom Report Builder": "🧰 Build your own report using selected data sources and filters.",
+            "Export & Print": "🖨️ Export reports to PDF, Excel, or print directly for distribution."
+        }
+
+        for tab_name, description in tabs.items():
+            tab = tk.Frame(notebook, bg="#ffffff")
+            notebook.add(tab, text=tab_name)
+
+            label = tk.Label(tab, text=description, font=("Arial", 16), bg="#ffffff",
+                             anchor="w", justify="left", wraplength=800)
+            label.pack(pady=20, padx=20)
+
+    def show_monitoring_dashboard_tabs(self):
+        from tkinter import ttk
+        import tkinter as tk
+
+        style = ttk.Style()
+        style.theme_use('default')
+        style.configure("TNotebook.Tab", padding=[20, 10], font=("Arial", 11, "bold"),
+                        background="#d0d0d0", foreground="#333", borderwidth=1)
+        style.map("TNotebook.Tab",
+                  background=[("selected", "#4db8ff")],
+                  foreground=[("selected", "#000")])
+
+        notebook = ttk.Notebook(self.container, style="TNotebook")
+        notebook.pack(expand=True, fill='both', padx=20, pady=10)
+
+        tabs = {
+            "Employee Performance Monitoring": "📈 Track performance metrics of employees across departments.",
+            "Sales & Revenue Monitoring": "💰 Monitor sales performance, revenue growth, and targets.",
+            "Productivity Dashboard": "📊 Visualize productivity rates and compare team output.",
+            "Customer Satisfaction Metrics": "😊 Track customer feedback, ratings, and support metrics.",
+            "Operational Efficiency": "⚙️ Measure internal processes to optimize cost and time.",
+            "Resource Allocation": "🔧 Ensure proper allocation of resources across projects and teams.",
+            "Budget Compliance": "📉 Monitor actual spending against budgeted figures for each department.",
+            "Real-Time Alerts": "🔔 Get immediate alerts for critical events such as delays or exceeding budgets."
+        }
+
+        for tab_name, description in tabs.items():
+            tab = tk.Frame(notebook, bg="#ffffff")
+            notebook.add(tab, text=tab_name)
+
+            label = tk.Label(tab, text=description, font=("Arial", 16), bg="#ffffff",
+                             anchor="w", justify="left", wraplength=800)
+            label.pack(pady=20, padx=20)
+
+            if tab_name == "Employee Performance Monitoring":
+                # Add example content for "Employee Performance Monitoring" tab
+
+                # Label for section heading
+                heading_label = tk.Label(tab, text="Employee Performance Overview", font=("Arial", 18, "bold"),
+                                         bg="#ffffff")
+                heading_label.pack(pady=10)
+
+                # Example employee data display
+                employee_data = {
+                    "John Doe": {"tasks_completed": 95, "attendance": 98, "performance_score": 90},
+                    "Jane Smith": {"tasks_completed": 80, "attendance": 92, "performance_score": 85},
+                    "Sam Johnson": {"tasks_completed": 70, "attendance": 85, "performance_score": 75}
+                }
+
+                # Create performance metrics for each employee
+                for employee, metrics in employee_data.items():
+                    employee_frame = tk.Frame(tab, bg="#ffffff")
+                    employee_frame.pack(fill="x", padx=20, pady=10)
+
+                    # Employee name
+                    employee_name_label = tk.Label(employee_frame, text=employee, font=("Arial", 14, "bold"),
+                                                   bg="#ffffff")
+                    employee_name_label.grid(row=0, column=0, padx=10)
+
+                    # Tasks Completed
+                    tasks_label = tk.Label(employee_frame, text=f"Tasks Completed: {metrics['tasks_completed']}%",
+                                           font=("Arial", 12), bg="#ffffff")
+                    tasks_label.grid(row=1, column=0, padx=10, sticky="w")
+
+                    # Attendance Rate
+                    attendance_label = tk.Label(employee_frame, text=f"Attendance: {metrics['attendance']}%",
+                                                font=("Arial", 12), bg="#ffffff")
+                    attendance_label.grid(row=2, column=0, padx=10, sticky="w")
+
+                    # Performance Score
+                    performance_label = tk.Label(employee_frame,
+                                                 text=f"Performance Score: {metrics['performance_score']}%",
+                                                 font=("Arial", 12), bg="#ffffff")
+                    performance_label.grid(row=3, column=0, padx=10, sticky="w")
+
+                    # Simulated Progress Bar for Task Completion
+                    task_progress = ttk.Progressbar(employee_frame, length=200, mode="determinate", maximum=100,
+                                                    value=metrics['tasks_completed'])
+                    task_progress.grid(row=1, column=1, padx=10)
+
+                    # Simulated Progress Bar for Attendance
+                    attendance_progress = ttk.Progressbar(employee_frame, length=200, mode="determinate", maximum=100,
+                                                          value=metrics['attendance'])
+                    attendance_progress.grid(row=2, column=1, padx=10)
+
+                    # Simulated Progress Bar for Performance Score
+                    performance_progress = ttk.Progressbar(employee_frame, length=200, mode="determinate", maximum=100,
+                                                           value=metrics['performance_score'])
+                    performance_progress.grid(row=3, column=1, padx=10)
+
+            elif tab_name == "Sales & Revenue Monitoring":
+                # Add example content for "Sales & Revenue Monitoring" tab
+
+                # Label for section heading
+                heading_label = tk.Label(tab, text="Sales & Revenue Overview", font=("Arial", 18, "bold"), bg="#ffffff")
+                heading_label.pack(pady=10)
+
+                # Example sales data display
+                sales_data = {
+                    "Total Sales": {"amount": 50000, "target": 60000},
+                    "Revenue Growth": {"growth": 15},  # in percentage
+                    "Monthly Sales": {"january": 8000, "february": 9000, "march": 11000}
+                }
+
+                # Display total sales and target
+                sales_label = tk.Label(tab,
+                                       text=f"Total Sales: ${sales_data['Total Sales']['amount']} (Target: ${sales_data['Total Sales']['target']})",
+                                       font=("Arial", 14), bg="#ffffff")
+                sales_label.pack(pady=10)
+
+                # Display revenue growth
+                growth_label = tk.Label(tab, text=f"Revenue Growth: {sales_data['Revenue Growth']['growth']}%",
+                                        font=("Arial", 14), bg="#ffffff")
+                growth_label.pack(pady=10)
+
+                # Display Monthly Sales Data
+                monthly_sales_label = tk.Label(tab, text="Monthly Sales Data", font=("Arial", 16, "bold"), bg="#ffffff")
+                monthly_sales_label.pack(pady=10)
+
+                # Show sales data per month
+                for month, sales in sales_data["Monthly Sales"].items():
+                    month_label = tk.Label(tab, text=f"{month.capitalize()}: ${sales}", font=("Arial", 12),
+                                           bg="#ffffff")
+                    month_label.pack(pady=5)
+
+                # Progress Bar for Revenue Target
+                revenue_target_progress = ttk.Progressbar(tab, length=400, mode="determinate",
+                                                          maximum=sales_data['Total Sales']['target'],
+                                                          value=sales_data['Total Sales']['amount'])
+                revenue_target_progress.pack(pady=10)
+
+                # Label for progress bar
+                progress_label = tk.Label(tab,
+                                          text=f"Progress towards target: {int((sales_data['Total Sales']['amount'] / sales_data['Total Sales']['target']) * 100)}%",
+                                          font=("Arial", 14), bg="#ffffff")
+                progress_label.pack(pady=5)
+            elif tab_name == "Productivity Dashboard":
+                heading_label = tk.Label(tab, text="Team Productivity Overview", font=("Arial", 18, "bold"),
+                                         bg="#ffffff")
+                heading_label.pack(pady=10)
+
+                productivity_data = {
+                    "Team A": {"tasks_completed": 90, "efficiency": 85, "output": 75},
+                    "Team B": {"tasks_completed": 80, "efficiency": 78, "output": 70},
+                    "Team C": {"tasks_completed": 70, "efficiency": 65, "output": 60}
+                }
+
+                for team, metrics in productivity_data.items():
+                    team_frame = tk.Frame(tab, bg="#ffffff")
+                    team_frame.pack(fill="x", padx=20, pady=10)
+
+                    team_name_label = tk.Label(team_frame, text=team, font=("Arial", 14, "bold"), bg="#ffffff")
+                    team_name_label.grid(row=0, column=0, padx=10)
+
+                    tasks_label = tk.Label(team_frame, text=f"Tasks Completed: {metrics['tasks_completed']}%",
+                                           font=("Arial", 12), bg="#ffffff")
+                    tasks_label.grid(row=1, column=0, padx=10, sticky="w")
+
+                    efficiency_label = tk.Label(team_frame, text=f"Efficiency: {metrics['efficiency']}%",
+                                                font=("Arial", 12), bg="#ffffff")
+                    efficiency_label.grid(row=2, column=0, padx=10, sticky="w")
+
+                    output_label = tk.Label(team_frame, text=f"Output: {metrics['output']}%",
+                                            font=("Arial", 12), bg="#ffffff")
+                    output_label.grid(row=3, column=0, padx=10, sticky="w")
+
+                    tasks_progress = ttk.Progressbar(team_frame, length=200, mode="determinate", maximum=100,
+                                                     value=metrics['tasks_completed'])
+                    tasks_progress.grid(row=1, column=1, padx=10)
+
+                    efficiency_progress = ttk.Progressbar(team_frame, length=200, mode="determinate", maximum=100,
+                                                          value=metrics['efficiency'])
+                    efficiency_progress.grid(row=2, column=1, padx=10)
+
+                    output_progress = ttk.Progressbar(team_frame, length=200, mode="determinate", maximum=100,
+                                                      value=metrics['output'])
+                    output_progress.grid(row=3, column=1, padx=10)
+
+            elif tab_name == "Customer Satisfaction Metrics":
+                heading_label = tk.Label(tab, text="Customer Satisfaction Overview", font=("Arial", 18, "bold"),
+                                         bg="#ffffff")
+                heading_label.pack(pady=10)
+
+                satisfaction_data = {
+                    "Customer Feedback": {"rating": 4.5, "reviews": 120},
+                    "Support Response Time": {"time": 2.3},  # in hours
+                    "Customer Retention": {"rate": 80}  # in percentage
+                }
+
+                feedback_label = tk.Label(tab,
+                                          text=f"Average Feedback Rating: {satisfaction_data['Customer Feedback']['rating']}/5 from {satisfaction_data['Customer Feedback']['reviews']} reviews",
+                                          font=("Arial", 14), bg="#ffffff")
+                feedback_label.pack(pady=10)
+
+                support_label = tk.Label(tab,
+                                         text=f"Average Support Response Time: {satisfaction_data['Support Response Time']['time']} hours",
+                                         font=("Arial", 14), bg="#ffffff")
+                support_label.pack(pady=10)
+
+                retention_label = tk.Label(tab,
+                                           text=f"Customer Retention Rate: {satisfaction_data['Customer Retention']['rate']}%",
+                                           font=("Arial", 14), bg="#ffffff")
+                retention_label.pack(pady=10)
+
+                # Progress bar for retention rate
+                retention_progress = ttk.Progressbar(tab, length=400, mode="determinate", maximum=100,
+                                                     value=satisfaction_data['Customer Retention']['rate'])
+                retention_progress.pack(pady=10)
+
+
+            elif tab_name == "Operational Efficiency":
+
+                heading_label = tk.Label(tab, text="Operational Efficiency Overview", font=("Arial", 18, "bold"),
+                                         bg="#ffffff")
+
+                heading_label.pack(pady=10)
+
+                efficiency_data = {
+
+                    "Production Cost": {"cost": 30000, "target": 25000},
+
+                    "Time Efficiency": {"efficiency": 85},  # in percentage
+
+                    "Resource Utilization": {"utilization": 90}  # in percentage
+
+                }
+
+                cost_label = tk.Label(tab,
+                                      text=f"Production Cost: ${efficiency_data['Production Cost']['cost']} (Target: ${efficiency_data['Production Cost']['target']})",
+
+                                      font=("Arial", 14), bg="#ffffff")
+
+                cost_label.pack(pady=10)
+
+                efficiency_label = tk.Label(tab,
+                                            text=f"Time Efficiency: {efficiency_data['Time Efficiency']['efficiency']}%",
+
+                                            font=("Arial", 14), bg="#ffffff")
+
+                efficiency_label.pack(pady=10)
+
+                utilization_label = tk.Label(tab,
+                                             text=f"Resource Utilization: {efficiency_data['Resource Utilization']['utilization']}%",
+
+                                             font=("Arial", 14), bg="#ffffff")
+
+                utilization_label.pack(pady=10)
+
+                # Progress bars for operational efficiency
+
+                cost_progress = ttk.Progressbar(tab, length=400, mode="determinate",
+                                                maximum=efficiency_data['Production Cost']['target'],
+
+                                                value=efficiency_data['Production Cost']['cost'])
+
+                cost_progress.pack(pady=10)
+
+                efficiency_progress = ttk.Progressbar(tab, length=400, mode="determinate", maximum=100,
+
+                                                      value=efficiency_data['Time Efficiency']['efficiency'])
+
+                efficiency_progress.pack(pady=10)
+
+                utilization_progress = ttk.Progressbar(tab, length=400, mode="determinate", maximum=100,
+
+                                                       value=efficiency_data['Resource Utilization']['utilization'])
+
+                utilization_progress.pack(pady=10)
+
+    def show_main_menu(self):
+        self.clear_frame()
+
+        tk.Label(self.container, text=f"👋 Welcome, {self.username} ({self.role})",
+                 font=("Arial", 14), bg="#f0f0f0", anchor="w").pack(anchor="w", padx=10)
+
+        title = tk.Label(self.container, text="🏥 Company Management System", font=("Arial", 20, "bold"), bg="#f0f0f0")
+        title.pack(pady=(0, 10))
+
+        if self.db_connected:
+            tk.Label(self.container, text="🟢 Database Connected", fg="green", font=("Arial", 12, "bold"), bg="#f0f0f0").pack()
+
+        canvas = tk.Canvas(self.container, bg="#f0f0f0", highlightthickness=0)
+        scrollbar = tk.Scrollbar(self.container, orient="horizontal", command=canvas.xview)
+        scroll_frame = tk.Frame(canvas, bg="#f0f0f0")
+
+        scroll_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=scroll_frame, anchor="nw")
+        canvas.configure(xscrollcommand=scrollbar.set)
+
+        canvas.pack(fill="both", expand=True)
+        scrollbar.pack(fill="x")
+
+        # Define role-based access
+        role_department_access = {
+            "1001": ["Monitoring Dashboard", "HR Department", "Management", "Finance and Accounting", "Purchasing", "Inventory", "General Affairs", "Organization Chart", "Reporting Tools", "Database Settings"],
+            "1011": ["Finance and Accounting", "Reporting Tools"],
+            "1010": ["HR Department", "Reporting Tools"],
+            "1013": ["Purchasing", "Reporting Tools"],
+            "1003": ["Monitoring Dashboard", "Management", "Organization Chart"],
+            "1012": ["General Affairs", "Reporting Tools"],
+            "1002": ["Inventory"],
+            "1008": ["Monitoring Dashboard", "Inventory", "Organization Chart"],
+            "1009": ["Monitoring Dashboard", "Inventory", "Organization Chart"],
+            "1003": ["Monitoring Dashboard", "Inventory", "Organization Chart", "Management"]
+
+        }
+
+        # Filter departments based on user role
+        allowed_departments = role_department_access.get(self.role_id, ["Monitoring Dashboard"])
+
+        # 🔔 Show warning if role is not recognized (i.e. fallback was used)
+        if self.role_id not in role_department_access:
+            messagebox.showwarning("Access Limited", f"Role '{self.role_id}' has limited access.")
+
+        for index, department in enumerate(allowed_departments):
+            cell = tk.Frame(scroll_frame, bg="#f0f0f0", padx=10, pady=10)
+            cell.grid(row=0, column=index)
+
+            btn_frame = tk.Frame(cell, width=180, height=130, bg="#ffffff", highlightbackground="#ccc", highlightthickness=1)
+            btn_frame.pack_propagate(False)
+            btn_frame.pack()
+
+            icon = tk.Label(btn_frame, text=department_icons[department], font=("Arial", 30), bg="#ffffff")
+            icon.pack(pady=(10, 5))
+
+            if department == "Database Settings":
+                cmd = self.show_database_settings_page
+            else:
+                cmd = lambda d=department: self.show_department_page(d)
+
+            btn = tk.Button(btn_frame, text=department, wraplength=120, bg="#007acc", fg="white",
+                            font=("Arial", 10, "bold"), command=cmd)
+            btn.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+
+    def show_department_page(self, department):
+        self.clear_frame()
+
+        tk.Label(self.container, text=f"👋 Welcome, {self.username} ({self.role})",
+                 font=("Arial", 14), bg="#f0f0f0", anchor="w").pack(anchor="w", pady=(0, 5), padx=10)
+
+        title = tk.Label(self.container, text=department, font=("Arial", 22, "bold"), bg="#f0f0f0")
+        title.pack(pady=(0, 20))
+
+        if department == "HR Department":
+            self.show_hr_tabs()
+        elif department == "Management":
+            self.show_management_tabs()
+        elif department == "Finance and Accounting":
+            self.show_finance_tabs()
+        elif department == "Purchasing":
+            self.show_purchasing_tabs()
+        elif department == "Inventory":
+            self.show_inventory_tabs()
+        elif department == "General Affairs":
+            self.show_general_affairs_tabs()
+        elif department == "Organization Chart":
+            self.show_organization_chart_tabs()
+        elif department == "Reporting Tools":
+            self.show_reporting_tools_tabs()
+        elif department == "Monitoring Dashboard":
+            self.show_monitoring_dashboard_tabs()
+        else:
+            label = tk.Label(self.container, text=f"Welcome to {department}",
+                             font=("Arial", 14), bg="#f0f0f0")
+            label.pack(pady=(0, 20))
+
+        back_button = tk.Button(self.container, text="⬅ Back to Main Menu", bg="#ff6b6b", fg="white",
+                                font=("Arial", 12), command=self.show_main_menu)
+        back_button.pack()
+
+    def show_database_settings_page(self):
+        self.clear_frame()
+
+        tk.Label(self.container, text=f"👋 Welcome, {self.username} ({self.role})", font=("Arial", 14), bg="#f0f0f0",
+                 anchor="w").pack(anchor="w", pady=(0, 5), padx=10)
+
+        title = tk.Label(self.container, text="🛠️ Database Settings", font=("Arial", 22, "bold"), bg="#f0f0f0")
+        title.pack(pady=(0, 10))
+
+        if self.db_connected:
+            tk.Label(self.container, text="🟢 Database Connected", fg="green", font=("Arial", 12, "bold"),
+                     bg="#f0f0f0").pack()
+
+        form = tk.Frame(self.container, bg="#f0f0f0")
+        form.pack()
+
+        # Host
+        tk.Label(form, text="Host", font=("Arial", 12), bg="#f0f0f0").grid(row=0, column=0, sticky="e", padx=10, pady=5)
+        self.host_entry = tk.Entry(form, font=("Arial", 12))
+        self.host_entry.insert(0, self.db_host)
+        self.host_entry.grid(row=0, column=1, padx=10, pady=5)
+
+        # Port
+        tk.Label(form, text="Port", font=("Arial", 12), bg="#f0f0f0").grid(row=1, column=0, sticky="e", padx=10, pady=5)
+        self.port_entry = tk.Entry(form, font=("Arial", 12))
+        self.port_entry.insert(0, self.db_port)
+        self.port_entry.grid(row=1, column=1, padx=10, pady=5)
+
+        # Username
+        tk.Label(form, text="Username", font=("Arial", 12), bg="#f0f0f0").grid(row=2, column=0, sticky="e", padx=10,
+                                                                               pady=5)
+        self.db_user_entry = tk.Entry(form, font=("Arial", 12))
+        self.db_user_entry.insert(0, self.db_user)
+        self.db_user_entry.grid(row=2, column=1, padx=10, pady=5)
+
+        # Password
+        tk.Label(form, text="Password", font=("Arial", 12), bg="#f0f0f0").grid(row=3, column=0, sticky="e", padx=10,
+                                                                               pady=5)
+        self.db_pass_entry = tk.Entry(form, font=("Arial", 12), show="*")
+        self.db_pass_entry.insert(0, self.db_pass)
+        self.db_pass_entry.grid(row=3, column=1, padx=10, pady=5)
+
+        # Database Name
+        tk.Label(form, text="Database Name", font=("Arial", 12), bg="#f0f0f0").grid(row=4, column=0, sticky="e",
+                                                                                    padx=10, pady=5)
+        self.db_name_entry = tk.Entry(form, font=("Arial", 12))
+        self.db_name_entry.insert(0, self.db_name)
+        self.db_name_entry.grid(row=4, column=1, padx=10, pady=5)
+
+        # Connect Button
+        connect_btn = tk.Button(form, text="Connect", bg="#28a745", fg="white", font=("Arial", 12, "bold"),
+                                command=self.connect_to_database)
+        connect_btn.grid(row=5, columnspan=2, pady=20)
+
+        back_button = tk.Button(self.container, text="⬅ Back to Main Menu", bg="#ff6b6b", fg="white",
+                                font=("Arial", 12), command=self.show_main_menu)
+        back_button.pack()
+
+    def connect_to_database(self):
+        # Fetch from entries
+        host = self.host_entry.get()
+        port = self.port_entry.get()
+        username = self.db_user_entry.get()
+        password = self.db_pass_entry.get()
+        dbname = self.db_name_entry.get()
+
+        # Store in instance
+        self.db_host = host
+        self.db_port = port
+        self.db_user = username
+        self.db_pass = password
+        self.db_name = dbname
+
+        try:
+            import mysql.connector
+            conn = mysql.connector.connect(
+                host=host,
+                port=port,
+                user=username,
+                password=password,
+                database=dbname
+            )
+            conn.close()
+            self.db_connected = True
+            messagebox.showinfo("Database Connection", f"✅ Connected to '{dbname}' at {host}:{port} as '{username}'")
+        except Exception as e:
+            self.db_connected = False
+            messagebox.showerror("Connection Failed", f"❌ Failed to connect: {str(e)}")
+
+        self.show_database_settings_page()
+
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = CompanyManagementSystem(root)
+    root.mainloop()
